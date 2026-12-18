@@ -1,6 +1,7 @@
 const messages = document.querySelector("#chat-messages");
 const form = document.querySelector("#chat-form");
 const input = document.querySelector("#chat-input");
+const sendButton = document.querySelector(".send-button");
 const bookButton = document.querySelector("#book-button");
 const appointmentCard = document.querySelector("#appointment-card");
 const appointmentSummary = document.querySelector("#appointment-summary");
@@ -22,6 +23,7 @@ let customerEmail = "";
 let goal = "";
 let aiPaused = false;
 let namePromptIndex = 0;
+let aiRequestController = null;
 
 function scrollToLatest() {
   messages.scrollTop = messages.scrollHeight;
@@ -62,6 +64,7 @@ function addMessage(text, sender, time = "now") {
   }
   messages.append(row);
   scrollToLatest();
+  return row;
 }
 
 function showQuickReplies(replies) {
@@ -135,6 +138,58 @@ function currentPrompt() {
   return "What can we help your business with today?";
 }
 
+function isQuestion(message) {
+  return /\?/.test(message) ||
+    /^(what|why|how|when|where|who|which|can|could|would|do|does|did|is|are|will|should|tell me|explain|describe|define|help me understand)\b/i.test(message.trim());
+}
+
+function getConversationHistory() {
+  return Array.from(messages.querySelectorAll(".message-row"))
+    .map((row) => ({
+      role: row.classList.contains("outgoing") ? "user" : "assistant",
+      content: row.querySelector(".message-bubble")?.textContent.trim() || ""
+    }))
+    .filter((message) => message.content)
+    .slice(-16);
+}
+
+async function answerWithAI() {
+  const history = getConversationHistory();
+  const controller = new AbortController();
+  aiRequestController = controller;
+  input.disabled = true;
+  sendButton.disabled = true;
+
+  try {
+    const response = await fetch("/api/chat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ messages: history }),
+      signal: controller.signal
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error || "The AI service could not answer.");
+    if (typeof result.reply !== "string" || !result.reply.trim()) {
+      throw new Error("The AI service returned an empty reply.");
+    }
+    addMessage(result.reply.trim(), "business");
+  } catch (error) {
+    if (controller.signal.aborted) return;
+    console.error("AI reply failed:", error);
+    addMessage(
+      "I couldn't reach the AI assistant. Please run this app with Vercel and configure GROQ_API_KEY, or tap Take over to contact the team.",
+      "business"
+    );
+  } finally {
+    if (aiRequestController === controller) {
+      aiRequestController = null;
+      input.disabled = false;
+      sendButton.disabled = false;
+      input.focus();
+    }
+  }
+}
+
 function handleCommonIntent(message) {
   const lower = message.toLowerCase().trim();
 
@@ -176,7 +231,7 @@ function handleCommonIntent(message) {
   return false;
 }
 
-function handleCustomerMessage(message) {
+async function handleCustomerMessage(message) {
   const lower = message.toLowerCase().trim();
 
   if (handleCommonIntent(message)) return;
@@ -190,6 +245,16 @@ function handleCustomerMessage(message) {
     /\b(book|appointment|schedule|call|meet|calendar)\b/.test(lower)
   ) {
     startBooking();
+    return;
+  }
+
+  if (
+    isQuestion(message) &&
+    conversationStep !== "slot" &&
+    conversationStep !== "email" &&
+    conversationStep !== "confirmed"
+  ) {
+    await answerWithAI();
     return;
   }
 
@@ -237,12 +302,7 @@ function handleCustomerMessage(message) {
     const wantsIT = /\b(it|website|web|software|app|computer|technology|technical|slow|development)\b/.test(lower);
 
     if (!wantsBoth && !wantsMarketing && !wantsIT) {
-      addMessage("I’m here to help with digital marketing and IT services, including websites. Is your main goal to get more customers, improve your website or technology, or both?", "business");
-      showQuickReplies([
-        { label: "📈 More customers", value: "Digital marketing" },
-        { label: "💻 Website or IT", value: "IT & website" },
-        { label: "✨ Both", value: "Both" }
-      ]);
+      await answerWithAI();
       return;
     }
 
@@ -320,12 +380,7 @@ function handleCustomerMessage(message) {
     return;
   }
 
-  addMessage("I can help with digital marketing, IT, or a website project — and arrange a discovery call with the right specialist. Which service are you looking for?", "business");
-  showQuickReplies([
-    { label: "📈 Digital marketing", value: "Digital marketing" },
-    { label: "💻 IT & website", value: "IT & website" },
-    { label: "✨ Book a call", value: "Book a call" }
-  ]);
+  await answerWithAI();
 }
 
 function getSlots() {
@@ -376,6 +431,10 @@ bookButton.addEventListener("click", () => {
 });
 
 document.querySelector("#reset-demo").addEventListener("click", () => {
+  if (aiRequestController) {
+    aiRequestController.abort();
+    aiRequestController = null;
+  }
   messages.innerHTML = initialMessages;
   conversationStep = "leadName";
   bookingActive = false;
@@ -398,6 +457,8 @@ document.querySelector("#reset-demo").addEventListener("click", () => {
   handoffButton.textContent = "Take over";
   input.placeholder = "Type a lead message...";
   input.setAttribute("aria-label", "Type a lead message");
+  input.disabled = false;
+  sendButton.disabled = false;
   scrollToLatest();
 });
 

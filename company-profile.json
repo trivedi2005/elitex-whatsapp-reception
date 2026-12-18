@@ -1,0 +1,53 @@
+{
+  "name": "EliteX",
+  "overview": "The technology partner for ambitious startups and SMBs. EliteX designs brands, builds websites and apps, automates operations with AI, and runs marketing to bring customers in. One team, one roadmap, real growth.",
+  "highlights": [
+    "150+ projects completed",
+    "98% client retention",
+    "50+ AI deployments",
+    "24/7 support available"
+  ],
+  "services": [
+    {
+      "name": "Website Development",
+      "includes": [
+        "Corporate sites",
+        "E-commerce stores",
+        "Booking platforms",
+        "Custom web apps"
+      ]
+    },
+    {
+      "name": "Mobile App Development",
+      "includes": [
+        "Android and iOS apps",
+        "Marketplaces",
+        "Community platforms",
+        "E-commerce platforms"
+      ]
+    },
+    {
+      "name": "AI Automation",
+      "includes": [
+        "Workflow automation",
+        "Lead qualification",
+        "Custom AI agents and assistants"
+      ]
+    },
+    {
+      "name": "AI Chatbots and WhatsApp",
+      "includes": [
+        "Instant response",
+        "24/7 booking",
+        "Support automation"
+      ]
+    }
+  ],
+  "not_provided": [
+    "Pricing and packages",
+    "Office location and service area",
+    "Phone number and contact details",
+    "Booking availability and terms",
+    "Payment, cancellation, and refund policies"
+  ]
+}
